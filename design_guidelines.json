@@ -1,0 +1,184 @@
+{
+  "app_name": "Card Legends (Kart Lejantları)",
+  "personality": "7 Dark-First Utility structure with 4 Tactile / Playful colorful anime accents",
+  "personality_one_liner": "A vibrant, anime-styled dark-mode command center where collectible cards pop against deep backgrounds.",
+  "color": {
+    "surface": "#0F1218",
+    "onSurface": "#FFFFFF",
+    "surfaceSecondary": "#1A1F2A",
+    "onSurfaceSecondary": "#E2E8F0",
+    "surfaceTertiary": "#262D3D",
+    "onSurfaceTertiary": "#CBD5E1",
+    "surfaceInverse": "#FFFFFF",
+    "onSurfaceInverse": "#0F1218",
+    "brand": "#FF3366",
+    "brandPrimary": "#FF3366",
+    "onBrandPrimary": "#FFFFFF",
+    "brandSecondary": "#00D4FF",
+    "onBrandSecondary": "#000000",
+    "brandTertiary": "#FFCC00",
+    "onBrandTertiary": "#000000",
+    "success": "#10B981",
+    "onSuccess": "#FFFFFF",
+    "warning": "#F59E0B",
+    "onWarning": "#FFFFFF",
+    "error": "#EF4444",
+    "onError": "#FFFFFF",
+    "info": "#3B82F6",
+    "onInfo": "#FFFFFF",
+    "border": "#2D3748",
+    "borderStrong": "#4A5568",
+    "divider": "#1A202C",
+    "element_fire": "#FF5722",
+    "element_water": "#00B4D8",
+    "element_earth": "#7CB342",
+    "element_air": "#E0F7FA",
+    "element_light": "#FFC107",
+    "element_dark": "#9C27B0",
+    "rank_e": "#9E9E9E",
+    "rank_d": "#8D6E63",
+    "rank_c": "#4CAF50",
+    "rank_b": "#03A9F4",
+    "rank_a": "#9C27B0",
+    "rank_s": "#FFC107",
+    "rank_ss": "#FF4081"
+  },
+  "typography": {
+    "displayFontFamily": "Bebas Neue",
+    "textFontFamily": "Rubik",
+    "scale": {
+      "sm": 12,
+      "base": 14,
+      "lg": 16,
+      "xl": 20,
+      "2xl": 24
+    }
+  },
+  "spacing": {
+    "rule": "Use tight spacing (xs, sm) for combat grid to fit all elements on screen, but generous padding (lg, xl) for Home and Profile. Keep all touch targets 44pt minimum.",
+    "xs": 4,
+    "sm": 8,
+    "md": 12,
+    "lg": 16,
+    "xl": 24,
+    "2xl": 32,
+    "3xl": 48
+  },
+  "radius_tokens": {
+    "sm": 6,
+    "md": 12,
+    "lg": 20,
+    "pill": 999
+  },
+  "shadow_tier": 2,
+  "navigation": "bottom_tabs",
+  "icon_set": "MaterialCommunityIcons",
+  "glassmorphism": {
+    "enabled": true,
+    "do's": [
+      "Use on the top header in Battle screen to ensure combat visibility while reading enemy stats.",
+      "Use on Fate Dice popups and Level Up overlays to provide a premium gacha feel.",
+      "Use on bottom tab bar to let map/card artwork bleed through."
+    ],
+    "dont's": [
+      "Do not use on individual card items in the collection grid (too computationally expensive).",
+      "Do not use on stat bars or text-heavy panels."
+    ]
+  },
+  "platform_libraries": {
+    "glass": {
+      "ios": "expo-glass-effect",
+      "android": "expo-blur",
+      "low_end_android_fallback": "solid surfaceSecondary"
+    },
+    "image": "expo-image",
+    "blur": "expo-blur",
+    "bottom_sheet": "@gorhom/bottom-sheet",
+    "animation": "react-native-reanimated",
+    "gesture": "react-native-gesture-handler"
+  },
+  "screens": [
+    {
+      "name": "Home",
+      "purpose": "Hub screen showing player currencies, daily login rewards, and access to core game loops.",
+      "states": {
+        "loading": "Spinner centered.",
+        "empty": "N/A",
+        "error": "Failed to load save data -> Retry button."
+      },
+      "layout": "Top: CurrencyHeader pills (Gold, Crystal Beads) + Player Level. Center: Large fantasy background image with 'PvE Map' and 'Bot Arena' large entry buttons. Bottom-Mid: 'Daily Quests' and 'Summon/Cards' shortcut buttons."
+    },
+    {
+      "name": "Collection",
+      "purpose": "Grid displaying all owned cards and a tab to switch to the 3-card Deck Builder.",
+      "states": {
+        "loading": "Skeleton grid.",
+        "empty": "No cards collected yet. -> 'Go to Summon' CTA.",
+        "error": "Failed to load collection."
+      },
+      "layout": "Top: Segmented control (Collection | Deck). Sub-header: Filters (Element, Rank). Content: 3-column grid of CardItems. If Deck is selected, top shows 3 DeckSlots, bottom shows available cards."
+    },
+    {
+      "name": "CardDetail",
+      "purpose": "Showcase AI-generated card portrait, stats, and provide upgrade actions.",
+      "states": {
+        "loading": "Skeleton UI.",
+        "empty": "N/A",
+        "error": "Card not found."
+      },
+      "layout": "Top: Full width CardDetailHero image with gradient scrim. Overlapping card name (Display font) and Rank badge. Middle: 2-column stats panel (HP, ATK, DEF, SPD). Bottom: Evolution progress (Fragments 8/10) and primary CTA 'Upgrade' pinned to bottom."
+    },
+    {
+      "name": "Battle",
+      "purpose": "Auto 3v3 combat screen with health bars, animations, and Fate Dice interventions.",
+      "states": {
+        "loading": "Versus screen loading animation.",
+        "empty": "N/A",
+        "error": "Battle desync -> Retreat button."
+      },
+      "layout": "Top bar: Stage info, Timer, Pause button. Top section: Enemy team (3 vertical BattleFighterRows). Mid section: Clash zone where damage numbers and Fate Dice popups appear. Bottom section: Player team (3 vertical BattleFighterRows). Footer: x1/x2 speed toggle."
+    },
+    {
+      "name": "Profile",
+      "purpose": "Anonymous local profile showing overall progression and achievements.",
+      "states": {
+        "loading": "Skeleton.",
+        "empty": "N/A",
+        "error": "Load failed."
+      },
+      "layout": "Top: Avatar and Anonymous Player ID. Mid: Large metric cards (Trophies, Win Rate, Max Stage). Bottom: Collection completion progress bar."
+    }
+  ],
+  "components": {
+    "CardItem": "Square aspect ratio card. Uses expo-image as background. Rank badge (E-SS) top left, Element icon top right. Bottom gradient scrim with Card Name and Level (sm text).",
+    "CardDetailHero": "Aspect ratio 4:5 image at top. Requires bottom scrim gradient (transparent -> surfaceSecondary) starting at 50% height.",
+    "DeckSlot": "Rounded square. If empty: borderStrong dashed line, 'Tap to Add' text. If filled: displays CardItem with a 'Remove' icon badge in the corner.",
+    "BattleFighterRow": "Horizontal layout. Left: Circular avatar of the card. Right: Name, Role icon, and stacked progress bars (Green HP, Blue Mana/Skill).",
+    "FateDiceModal": "Centered modal. Blurred background. Contains a 3D-styled dice icon, a title (e.g., 'ATK BOOST!'), and a temporary buff description. Animates in with a bounce.",
+    "RewardChest": "Interactive image that requires a tap. Changes state from closed to open, then triggers a particle effect (or scale animation) revealing card fragments.",
+    "DailyQuestRow": "Row layout. Left: Quest description. Mid: Progress bar (e.g., 5/10). Right: Primary pill button to 'Claim' if complete, or greyed out if incomplete.",
+    "CurrencyHeader": "Pill-shaped surfaceTertiary container. Contains currency icon (Coin/Crystal) on the left, formatted number (e.g., 1.2K) on the right."
+  },
+  "images": {
+    "home_background": {
+      "url": "https://images.unsplash.com/photo-1711319551836-f7ca9764a898?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1MTN8MHwxfHNlYXJjaHwxfHxmYW50YXN5JTIwbGFuZHNjYXBlJTIwYmFja2dyb3VuZCUyMHBhaW50aW5nfGVufDB8fHx8MTc4MjA1NDAzMnww&ixlib=rb-4.1.0&q=85",
+      "alt": "Mountain landscape with a river painting, serving as the fantasy hub world background."
+    },
+    "card_placeholder_1": {
+      "url": "https://images.pexels.com/photos/19109851/pexels-photo-19109851.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+      "alt": "Colorful anime cosplay portrait, used as a placeholder for a Water/Mage character."
+    },
+    "card_placeholder_2": {
+      "url": "https://images.unsplash.com/photo-1768133447518-cda7709c3f84?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjAzOTB8MHwxfHNlYXJjaHwyfHxhbmltZSUyMGZhbnRhc3klMjBjaGFyYWN0ZXIlMjBwb3J0cmFpdHxlbnwwfHx8fDE3ODIwNTQwMzJ8MA&ixlib=rb-4.1.0&q=85",
+      "alt": "Red-haired anime portrait, used as a placeholder for a Fire/Assassin character."
+    }
+  },
+  "instructions_to_main_agent": [
+    "Strictly adhere to the custom elemental and rank hex colors defined in the 'color' object. Do not overwrite these with standard UI colors.",
+    "Use 'Bebas Neue' for display text (Headers, Card Names, Stats Numbers) to give it a gaming/arcade feel, and 'Rubik' for all readable body text.",
+    "The battle screen is auto-fought. Ensure the BattleFighterRow components accurately reflect health and skill states. The FateDiceModal should appear as an overlay over the combat to announce buffs.",
+    "The app has an anonymous local profile. Do not build a login or auth flow; use Async/Secure storage for the MVP to hold player progress and collections.",
+    "Card items MUST have a vertical gradient scrim (transparent to dark) when text overlays the character image. This is a zero-tolerance rule for readability.",
+    "Ensure the bottom tab bar uses glassmorphism (if supported) so the rich backgrounds and card images bleed through."
+  ]
+}
