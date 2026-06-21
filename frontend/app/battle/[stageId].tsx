@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { View, Text, StyleSheet, Pressable, ActivityIndicator, Dimensions } from "react-native";
+import { View, Text, StyleSheet, Pressable, ActivityIndicator, Dimensions, Animated, Easing } from "react-native";
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -47,6 +47,8 @@ export default function BattleRunner() {
   const [fate, setFate] = useState<any>(null);
   const [floats, setFloats] = useState<FloatLabel[]>([]);
   const [lastAttack, setLastAttack] = useState<{ from: string; to: string; ts: number } | null>(null);
+  const [attackerUid, setAttackerUid] = useState<string | null>(null);
+  const [hitUid, setHitUid] = useState<string | null>(null);
   const speedRef = useRef(speed);
   speedRef.current = speed;
 
@@ -80,12 +82,20 @@ export default function BattleRunner() {
     if (!result) return;
     const log = result.result.log;
     if (logIdx >= log.length) {
-      setDone(true);
-      return;
+      // small pause before showing result so last hit can register
+      const t = setTimeout(() => setDone(true), 700);
+      return () => clearTimeout(t);
     }
     const cur = log[logIdx];
     const nextT = log[logIdx + 1]?.t ?? cur.t;
-    const delay = Math.max(70, Math.min(900, (nextT - cur.t) * 280)) / speedRef.current;
+    // Slower, more readable pacing.
+    // Attacks get a guaranteed minimum gap so each hit lands clearly.
+    let base = (nextT - cur.t) * 700;
+    if (cur.type === "attack") base = Math.max(base, 650);
+    else if (cur.type === "fate") base = Math.max(base, 1100);
+    else if (cur.type === "heal" || cur.type === "buff") base = Math.max(base, 500);
+    else base = Math.max(base, 300);
+    const delay = Math.min(1600, base) / speedRef.current;
     const timer = setTimeout(() => {
       applyEvent(cur);
       setLogIdx((i) => i + 1);
@@ -106,6 +116,14 @@ export default function BattleRunner() {
       else setEnemies(updater);
       if (e.type === "attack" && e.from && e.to) {
         setLastAttack({ from: e.from, to: e.to, ts: Date.now() });
+        // Trigger discrete attack/hit animations on the involved cells
+        setAttackerUid(e.from);
+        setHitUid(e.to);
+        const dur = 450 / speedRef.current;
+        setTimeout(() => {
+          setAttackerUid((prev) => (prev === e.from ? null : prev));
+          setHitUid((prev) => (prev === e.to ? null : prev));
+        }, dur);
       }
       setFloats((arr) => [
         ...arr.slice(-8),
@@ -116,10 +134,10 @@ export default function BattleRunner() {
           color: e.type === "heal" ? "#10B981" : e.crit ? "#FFC107" : "#fff",
         },
       ]);
-      setTimeout(() => setFloats((arr) => arr.filter((f) => Date.now() - f.ts < 1100)), 1200);
+      setTimeout(() => setFloats((arr) => arr.filter((f) => Date.now() - f.ts < 1500)), 1600);
     } else if (e.type === "fate") {
       setFate({ title: e.title, desc: e.desc, to: e.to });
-      setTimeout(() => setFate(null), 1500 / speedRef.current);
+      setTimeout(() => setFate(null), 1800 / speedRef.current);
     }
   };
 
@@ -211,7 +229,8 @@ export default function BattleRunner() {
               key={f.uid}
               f={f}
               float={floats.find((fl) => fl.uid === f.uid)}
-              hit={lastAttack?.to === f.uid}
+              hit={hitUid === f.uid}
+              attacking={attackerUid === f.uid}
             />
           ))}
         </View>
@@ -295,20 +314,58 @@ function computeTargets(self: Fighter[], foes: Fighter[]): (number | null)[] {
   });
 }
 
-function FighterCell({ f, float, hit }: { f: Fighter; float?: FloatLabel; hit?: boolean }) {
+function FighterCell({ f, float, hit, attacking }: { f: Fighter; float?: FloatLabel; hit?: boolean; attacking?: boolean }) {
   const elem = elementColors[f.element] || colors.brand;
   const rankCol = rankColors[f.rank] || colors.brand;
   const pct = Math.max(0, (f.hp / f.hp_max) * 100);
   const hpColor = pct < 30 ? "#EF4444" : pct < 60 ? "#F59E0B" : "#10B981";
   const sideColor = f.side === "P" ? "#00D4FF" : "#FF6B6B";
 
+  // Animated values
+  const scale = useRef(new Animated.Value(1)).current;
+  const translateY = useRef(new Animated.Value(0)).current;
+  const translateX = useRef(new Animated.Value(0)).current;
+  const flashOpacity = useRef(new Animated.Value(0)).current;
+
+  // Attacker lunge animation (player up, enemy down toward opponent row)
+  useEffect(() => {
+    if (!attacking) return;
+    const dir = f.side === "P" ? -1 : 1;
+    Animated.sequence([
+      Animated.parallel([
+        Animated.timing(scale, { toValue: 1.12, duration: 140, useNativeDriver: true, easing: Easing.out(Easing.cubic) }),
+        Animated.timing(translateY, { toValue: dir * 18, duration: 140, useNativeDriver: true, easing: Easing.out(Easing.cubic) }),
+      ]),
+      Animated.parallel([
+        Animated.timing(scale, { toValue: 1, duration: 280, useNativeDriver: true, easing: Easing.in(Easing.cubic) }),
+        Animated.timing(translateY, { toValue: 0, duration: 280, useNativeDriver: true, easing: Easing.in(Easing.cubic) }),
+      ]),
+    ]).start();
+  }, [attacking, f.side, scale, translateY]);
+
+  // Defender shake + red flash on hit
+  useEffect(() => {
+    if (!hit) return;
+    flashOpacity.setValue(0.7);
+    Animated.timing(flashOpacity, { toValue: 0, duration: 360, useNativeDriver: true, easing: Easing.out(Easing.quad) }).start();
+    Animated.sequence([
+      Animated.timing(translateX, { toValue: -6, duration: 50, useNativeDriver: true }),
+      Animated.timing(translateX, { toValue: 6, duration: 50, useNativeDriver: true }),
+      Animated.timing(translateX, { toValue: -4, duration: 50, useNativeDriver: true }),
+      Animated.timing(translateX, { toValue: 4, duration: 50, useNativeDriver: true }),
+      Animated.timing(translateX, { toValue: 0, duration: 50, useNativeDriver: true }),
+    ]).start();
+  }, [hit, flashOpacity, translateX]);
+
   return (
-    <View
+    <Animated.View
       style={[
         cell.wrapper,
         { width: CARD_W, height: CARD_H, borderColor: rankCol },
         !f.alive && cell.dead,
+        attacking && { borderColor: sideColor, shadowColor: sideColor, shadowOpacity: 0.9, shadowRadius: 12, elevation: 10 },
         hit && cell.hit,
+        { transform: [{ scale }, { translateY }, { translateX }] },
       ]}
     >
       {/* Side indicator stripe */}
@@ -329,6 +386,15 @@ function FighterCell({ f, float, hit }: { f: Fighter; float?: FloatLabel; hit?: 
         style={StyleSheet.absoluteFill}
       />
 
+      {/* Red hit flash overlay */}
+      <Animated.View
+        pointerEvents="none"
+        style={[
+          StyleSheet.absoluteFill,
+          { backgroundColor: "#FF1744", opacity: flashOpacity },
+        ]}
+      />
+
       {/* Rank + element badges */}
       <View style={[cell.rankBadge, { backgroundColor: rankCol }]}>
         <Text style={cell.rankText}>{f.rank}</Text>
@@ -336,6 +402,13 @@ function FighterCell({ f, float, hit }: { f: Fighter; float?: FloatLabel; hit?: 
       <View style={[cell.elemBadge, { backgroundColor: elem }]}>
         <MaterialCommunityIcons name={elementIcon[f.element] as any} size={11} color="#000" />
       </View>
+
+      {/* Attacker indicator: small "ATK!" tag */}
+      {attacking && (
+        <View style={[cell.atkTag, { backgroundColor: sideColor }]} pointerEvents="none">
+          <Text style={cell.atkTagText}>ATK!</Text>
+        </View>
+      )}
 
       {/* Damage / heal float */}
       {float && float.text ? (
@@ -359,7 +432,7 @@ function FighterCell({ f, float, hit }: { f: Fighter; float?: FloatLabel; hit?: 
         </View>
         <Text style={cell.hpText}>{f.hp}/{f.hp_max}</Text>
       </View>
-    </View>
+    </Animated.View>
   );
 }
 
@@ -490,6 +563,17 @@ const cell = StyleSheet.create({
   },
   hpFill: { height: "100%", borderRadius: radius.pill },
   hpText: { color: "#fff", fontSize: 9, fontWeight: "700", textShadowColor: "#000", textShadowRadius: 2 },
+  atkTag: {
+    position: "absolute",
+    top: 28,
+    left: "50%",
+    marginLeft: -22,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: radius.sm,
+    zIndex: 5,
+  },
+  atkTagText: { color: "#000", fontSize: 10, fontWeight: "900", letterSpacing: 0.5 },
 });
 
 const styles = StyleSheet.create({
