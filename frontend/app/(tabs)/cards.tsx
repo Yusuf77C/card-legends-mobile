@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { View, Text, StyleSheet, ScrollView, Pressable, FlatList } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
@@ -14,13 +14,17 @@ const RANKS = ["ALL", "E", "D", "C", "B", "A", "S", "SS"];
 const ELEMENTS = ["all", "fire", "water", "earth", "air", "light", "dark"];
 
 export default function CardsScreen() {
-  const { player, catalog, setPlayer, refresh } = useGame();
+  const { player, catalog, setPlayer, refresh, loadCatalog, catalogLoading } = useGame();
   const router = useRouter();
   const [tab, setTab] = useState<"collection" | "deck">("collection");
   const [rankFilter, setRankFilter] = useState<string>("ALL");
   const [elemFilter, setElemFilter] = useState<string>("all");
   const [pickingSlot, setPickingSlot] = useState<number | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+
+  useEffect(() => {
+    loadCatalog();
+  }, [loadCatalog]);
 
   const owned = useMemo(() => {
     const map: Record<string, { level: number; stars: number; copies: number }> = {};

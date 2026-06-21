@@ -4,7 +4,7 @@ import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import { Card, fetchCardImage } from "../api";
-import { useGame } from "../GameContext";
+import { portraitUrl } from "../GameContext";
 import { rankColors, elementColors, elementIcon, colors, radius, spacing } from "../theme";
 
 type Props = {
@@ -22,8 +22,7 @@ export function CardItem({ card, level = 1, stars = 0, copies = 0, size = "md", 
   const dim = size === "sm" ? 80 : size === "lg" ? 150 : 108;
   const elem = elementColors[card.element];
   const rankCol = rankColors[card.rank];
-  const { images } = useGame();
-  const portrait = images[card.id];
+  const [imgFailed, setImgFailed] = useState(false);
 
   return (
     <Pressable
@@ -34,25 +33,32 @@ export function CardItem({ card, level = 1, stars = 0, copies = 0, size = "md", 
         { width: dim, height: dim * 1.35, borderColor: selected ? colors.brand : rankCol },
       ]}
     >
-      {/* Portrait or themed placeholder */}
-      {portrait ? (
-        <Image source={{ uri: portrait }} style={StyleSheet.absoluteFill} contentFit="cover" transition={250} />
-      ) : (
-        <LinearGradient
-          colors={[elem + "55", elem + "22", "#0a0a0a"]}
+      {/* Themed gradient fallback always renders behind */}
+      <LinearGradient
+        colors={[elem + "55", elem + "22", "#0a0a0a"]}
+        style={StyleSheet.absoluteFill}
+      />
+
+      {/* Portrait (binary PNG endpoint, falls back silently if missing) */}
+      {!imgFailed && (
+        <Image
+          source={{ uri: portraitUrl(card.id) }}
           style={StyleSheet.absoluteFill}
+          contentFit="cover"
+          transition={200}
+          cachePolicy="memory-disk"
+          onError={() => setImgFailed(true)}
         />
       )}
 
-      {/* Subtle vignette so badges + name stay readable */}
+      {/* Vignette overlay so badges + name stay readable */}
       <LinearGradient
         colors={["rgba(0,0,0,0.45)", "transparent", "transparent", "rgba(0,0,0,0.85)"]}
         locations={[0, 0.25, 0.55, 1]}
         style={StyleSheet.absoluteFill}
       />
 
-      {/* Element accent border glow */}
-      <View style={[styles.glowBorder, { borderColor: elem + "66" }]} pointerEvents="none" />
+      <View style={[styles.glowBorder, { borderColor: elem + "66", pointerEvents: "none" }]} />
 
       {/* Top-left rank badge */}
       <View style={[styles.rankBadge, { backgroundColor: rankCol }]}>
@@ -63,17 +69,15 @@ export function CardItem({ card, level = 1, stars = 0, copies = 0, size = "md", 
         <MaterialCommunityIcons name={elementIcon[card.element] as any} size={14} color="#000" />
       </View>
 
-      {!portrait && (
-        <View style={styles.placeholderMid} pointerEvents="none">
-          <ActivityIndicator color={elem} size="small" />
+      {imgFailed && (
+        <View style={[styles.placeholderMid, { pointerEvents: "none" }]}>
           <Text style={[styles.placeholderText, { color: elem }]} numberOfLines={2}>
             {card.name}
           </Text>
         </View>
       )}
 
-      {/* Bottom info */}
-      <View style={styles.bottomInfo} pointerEvents="none">
+      <View style={[styles.bottomInfo, { pointerEvents: "none" }]}>
         <Text style={styles.cardName} numberOfLines={1}>
           {card.name}
         </Text>
@@ -102,25 +106,18 @@ export function CardItem({ card, level = 1, stars = 0, copies = 0, size = "md", 
 }
 
 export function CardImageHero({ cardId, height = 280 }: { cardId: string; height?: number }) {
-  const { images } = useGame();
-  const cached = images[cardId];
-  const [src, setSrc] = useState<string | null>(cached || null);
+  const [src, setSrc] = useState<string | null>(portraitUrl(cardId));
   const [loading, setLoading] = useState(false);
-  const [err, setErr] = useState(false);
+  const [failed, setFailed] = useState(false);
 
-  // Update if context cache changes
-  React.useEffect(() => {
-    if (cached && !src) setSrc(cached);
-  }, [cached, src]);
-
-  const load = async () => {
+  const generate = async () => {
     setLoading(true);
-    setErr(false);
+    setFailed(false);
     try {
       const data = await fetchCardImage(cardId);
       setSrc(data);
     } catch {
-      setErr(true);
+      setFailed(true);
     } finally {
       setLoading(false);
     }
@@ -128,16 +125,22 @@ export function CardImageHero({ cardId, height = 280 }: { cardId: string; height
 
   return (
     <View style={[heroStyles.hero, { height }]}>
-      {src ? (
-        <Image source={{ uri: src }} style={StyleSheet.absoluteFill} contentFit="cover" />
+      {src && !failed ? (
+        <Image
+          source={{ uri: src }}
+          style={StyleSheet.absoluteFill}
+          contentFit="cover"
+          cachePolicy="memory-disk"
+          onError={() => { setSrc(null); setFailed(true); }}
+        />
       ) : (
         <View style={[StyleSheet.absoluteFill, heroStyles.placeholder]}>
           {loading ? (
             <ActivityIndicator color={colors.brand} size="large" />
           ) : (
-            <Pressable onPress={load} style={heroStyles.genBtn} testID="generate-portrait-btn">
+            <Pressable onPress={generate} style={heroStyles.genBtn} testID="generate-portrait-btn">
               <MaterialCommunityIcons name="auto-fix" size={28} color="#fff" />
-              <Text style={heroStyles.genText}>{err ? "Tekrar Dene" : "AI Portresi Oluştur"}</Text>
+              <Text style={heroStyles.genText}>{failed ? "Tekrar Dene" : "AI Portresi Oluştur"}</Text>
             </Pressable>
           )}
         </View>

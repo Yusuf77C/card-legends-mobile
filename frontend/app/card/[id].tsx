@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { View, Text, StyleSheet, ScrollView, Pressable } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -15,10 +15,14 @@ const EVOLVE_COPIES = [2, 4, 8];
 
 export default function CardDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { player, catalog, refresh } = useGame();
+  const { player, catalog, refresh, loadCatalog } = useGame();
   const router = useRouter();
   const [toast, setToast] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    loadCatalog();
+  }, [loadCatalog]);
 
   if (!player || !id) return null;
   const card = cardById(catalog, id);

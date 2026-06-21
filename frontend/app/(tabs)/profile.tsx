@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect } from "react";
 import { View, Text, StyleSheet, ScrollView } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
@@ -8,7 +8,12 @@ import { CurrencyPill } from "@/src/components/CurrencyPill";
 import { colors, radius, spacing } from "@/src/theme";
 
 export default function ProfileScreen() {
-  const { player, catalog } = useGame();
+  const { player, catalog, loadCatalog } = useGame();
+
+  useEffect(() => {
+    loadCatalog();
+  }, [loadCatalog]);
+
   if (!player) return null;
 
   const total = catalog.length;

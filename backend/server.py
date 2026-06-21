@@ -515,6 +515,22 @@ async def claim_login_reward(pid: str):
     return {"ok": True, "day": streak, "reward": reward}
 
 
+@api_router.get("/cards/{card_id}/portrait.png")
+async def get_portrait_png(card_id: str):
+    """Return cached portrait as binary PNG (no generation). 404 if not yet cached."""
+    from fastapi import Response
+    if card_id not in CARD_BY_ID:
+        raise HTTPException(404, "Unknown card")
+    cached = await db.card_images.find_one({"card_id": card_id}, {"_id": 0, "image": 1})
+    if not cached:
+        raise HTTPException(404, "Portrait not ready")
+    return Response(
+        content=base64.b64decode(cached["image"]),
+        media_type="image/png",
+        headers={"Cache-Control": "public, max-age=86400"},
+    )
+
+
 @api_router.get("/card-image/{card_id}")
 async def get_card_image(card_id: str):
     """Return cached AI-generated image base64 or generate on demand using Gemini Nano Banana."""
@@ -527,9 +543,19 @@ async def get_card_image(card_id: str):
     return {"card_id": card_id, "image": b64, "cached": False}
 
 
+@api_router.get("/cards/images-status")
+async def cards_images_status():
+    """Lightweight: only IDs that have cached portraits — no image bytes."""
+    docs = await db.card_images.find({}, {"_id": 0, "card_id": 1}).to_list(200)
+    return {"ready": [d["card_id"] for d in docs], "total": len(CARD_CATALOG)}
+
+
 @api_router.get("/cards/images")
 async def list_card_images():
-    """Return a map of card_id -> base64 of all currently cached portraits."""
+    """Return a map of card_id -> base64 of all currently cached portraits.
+
+    NOTE: Heavy. Prefer `/api/cards/images-status` + per-card binary endpoint.
+    """
     docs = await db.card_images.find({}, {"_id": 0, "card_id": 1, "image": 1}).to_list(200)
     return {"images": {d["card_id"]: d["image"] for d in docs}}
 
