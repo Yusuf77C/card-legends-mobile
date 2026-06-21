@@ -148,7 +148,7 @@ export default function BattleRunner() {
       </View>
 
       {fate && (
-        <View style={styles.fateModal} pointerEvents="none" testID="fate-modal">
+        <View style={[styles.fateModal, { pointerEvents: "none" }]} testID="fate-modal">
           <View style={styles.fateBox}>
             <MaterialCommunityIcons name="dice-6" size={36} color="#FFCC00" />
             <Text style={styles.fateTitle}>{fate.title}</Text>

@@ -163,7 +163,7 @@ def use_ability(attacker: dict, ability_idx: int, allies: list, enemies: list, t
 
 def simulate_battle(player_deck: List[dict], enemy_deck: List[dict], seed: int | None = None) -> Dict[str, Any]:
     rng = random.Random(seed)
-    random.seed(seed)
+    random.seed(seed) if seed is not None else None
     players = [make_fighter(c, "P", i) for i, c in enumerate(player_deck)]
     enemies = [make_fighter(c, "E", i) for i, c in enumerate(enemy_deck)]
 
