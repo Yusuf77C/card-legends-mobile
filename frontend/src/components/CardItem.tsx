@@ -3,8 +3,9 @@ import { View, Text, StyleSheet, Pressable, ActivityIndicator } from "react-nati
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
-import { Card } from "../api";
-import { rankColors, elementColors, elementIcon, colors, radius, spacing, roleIcon } from "../theme";
+import { Card, fetchCardImage } from "../api";
+import { useGame } from "../GameContext";
+import { rankColors, elementColors, elementIcon, colors, radius, spacing } from "../theme";
 
 type Props = {
   card: Card;
@@ -21,6 +22,8 @@ export function CardItem({ card, level = 1, stars = 0, copies = 0, size = "md", 
   const dim = size === "sm" ? 80 : size === "lg" ? 150 : 108;
   const elem = elementColors[card.element];
   const rankCol = rankColors[card.rank];
+  const { images } = useGame();
+  const portrait = images[card.id];
 
   return (
     <Pressable
@@ -31,30 +34,46 @@ export function CardItem({ card, level = 1, stars = 0, copies = 0, size = "md", 
         { width: dim, height: dim * 1.35, borderColor: selected ? colors.brand : rankCol },
       ]}
     >
+      {/* Portrait or themed placeholder */}
+      {portrait ? (
+        <Image source={{ uri: portrait }} style={StyleSheet.absoluteFill} contentFit="cover" transition={250} />
+      ) : (
+        <LinearGradient
+          colors={[elem + "55", elem + "22", "#0a0a0a"]}
+          style={StyleSheet.absoluteFill}
+        />
+      )}
+
+      {/* Subtle vignette so badges + name stay readable */}
       <LinearGradient
-        colors={[elem + "33", colors.surfaceSecondary, "#000"]}
+        colors={["rgba(0,0,0,0.45)", "transparent", "transparent", "rgba(0,0,0,0.85)"]}
+        locations={[0, 0.25, 0.55, 1]}
         style={StyleSheet.absoluteFill}
       />
-      {/* Element accent */}
+
+      {/* Element accent border glow */}
+      <View style={[styles.glowBorder, { borderColor: elem + "66" }]} pointerEvents="none" />
+
+      {/* Top-left rank badge */}
       <View style={[styles.rankBadge, { backgroundColor: rankCol }]}>
         <Text style={styles.rankText}>{card.rank}</Text>
       </View>
+      {/* Top-right element badge */}
       <View style={[styles.elemBadge, { backgroundColor: elem }]}>
         <MaterialCommunityIcons name={elementIcon[card.element] as any} size={14} color="#000" />
       </View>
 
-      {/* Role icon as central placeholder */}
-      <View style={styles.centerArt}>
-        <MaterialCommunityIcons
-          name={(roleIcon[card.role] as any) || "sword"}
-          size={dim * 0.5}
-          color={elem}
-        />
-      </View>
+      {!portrait && (
+        <View style={styles.placeholderMid} pointerEvents="none">
+          <ActivityIndicator color={elem} size="small" />
+          <Text style={[styles.placeholderText, { color: elem }]} numberOfLines={2}>
+            {card.name}
+          </Text>
+        </View>
+      )}
 
-      {/* Bottom gradient + text */}
-      <LinearGradient colors={["transparent", "rgba(0,0,0,0.85)"]} style={styles.bottomGrad} />
-      <View style={styles.bottomInfo}>
+      {/* Bottom info */}
+      <View style={styles.bottomInfo} pointerEvents="none">
         <Text style={styles.cardName} numberOfLines={1}>
           {card.name}
         </Text>
@@ -83,15 +102,21 @@ export function CardItem({ card, level = 1, stars = 0, copies = 0, size = "md", 
 }
 
 export function CardImageHero({ cardId, height = 280 }: { cardId: string; height?: number }) {
-  const [src, setSrc] = useState<string | null>(null);
+  const { images } = useGame();
+  const cached = images[cardId];
+  const [src, setSrc] = useState<string | null>(cached || null);
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState(false);
+
+  // Update if context cache changes
+  React.useEffect(() => {
+    if (cached && !src) setSrc(cached);
+  }, [cached, src]);
 
   const load = async () => {
     setLoading(true);
     setErr(false);
     try {
-      const { fetchCardImage } = await import("../api");
       const data = await fetchCardImage(cardId);
       setSrc(data);
     } catch {
@@ -148,6 +173,11 @@ const styles = StyleSheet.create({
     overflow: "hidden",
     position: "relative",
   },
+  glowBorder: {
+    ...StyleSheet.absoluteFillObject,
+    borderRadius: radius.md - 2,
+    borderWidth: 1,
+  },
   rankBadge: {
     position: "absolute",
     top: 6,
@@ -169,8 +199,16 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     zIndex: 2,
   },
-  centerArt: { flex: 1, alignItems: "center", justifyContent: "center" },
-  bottomGrad: { position: "absolute", left: 0, right: 0, bottom: 0, height: "45%" },
+  placeholderMid: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    top: "30%",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 6,
+  },
+  placeholderText: { fontSize: 11, fontWeight: "800", textAlign: "center" },
   bottomInfo: {
     position: "absolute",
     left: 0,
@@ -178,7 +216,7 @@ const styles = StyleSheet.create({
     bottom: 0,
     padding: spacing.sm,
   },
-  cardName: { color: "#fff", fontWeight: "700", fontSize: 12 },
+  cardName: { color: "#fff", fontWeight: "800", fontSize: 12, textShadowColor: "#000", textShadowRadius: 4 },
   row: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginTop: 2 },
   stars: { flexDirection: "row" },
   levelText: { color: "#FFC107", fontSize: 10, fontWeight: "700" },

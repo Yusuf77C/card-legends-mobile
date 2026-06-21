@@ -523,33 +523,81 @@ async def get_card_image(card_id: str):
     cached = await db.card_images.find_one({"card_id": card_id}, {"_id": 0})
     if cached:
         return {"card_id": card_id, "image": cached["image"], "cached": True}
-    # Generate
-    try:
-        from emergentintegrations.llm.chat import LlmChat, UserMessage  # type: ignore
-    except Exception as e:
-        raise HTTPException(500, f"emergentintegrations missing: {e}")
+    b64 = await _generate_portrait(card_id)
+    return {"card_id": card_id, "image": b64, "cached": False}
+
+
+@api_router.get("/cards/images")
+async def list_card_images():
+    """Return a map of card_id -> base64 of all currently cached portraits."""
+    docs = await db.card_images.find({}, {"_id": 0, "card_id": 1, "image": 1}).to_list(200)
+    return {"images": {d["card_id"]: d["image"] for d in docs}}
+
+
+async def _generate_portrait(card_id: str) -> str:
+    from emergentintegrations.llm.chat import LlmChat, UserMessage  # type: ignore
     c = CARD_BY_ID[card_id]
     api_key = os.environ.get("EMERGENT_LLM_KEY")
     if not api_key:
         raise HTTPException(500, "EMERGENT_LLM_KEY missing")
+    subject = c.get("portrait_prompt") or f"{c['name']}, a {c['role']} of {c['element']}"
     prompt = (
-        f"Anime style character card portrait, vertical 4:5 aspect, vibrant colors, cinematic lighting. "
-        f"Subject: {c['name']}, a {c['role']} fantasy hero of {c['element']} element. "
-        f"Style: JRPG gacha mobile game art, detailed, dynamic pose, no text, no logo, no border. "
-        f"Background should hint at {c['element']} theme with dramatic lighting."
+        "Anime / JRPG mobile gacha game character card art, vertical 3:4 portrait, "
+        "vibrant saturated colors, cinematic dramatic lighting, full-body or upper-body hero pose, "
+        "ultra-detailed, no text, no logo, no UI elements, no border. "
+        f"Subject: {subject}. Background hints at {c['element']} element."
     )
     chat = LlmChat(api_key=api_key, session_id=f"card-{card_id}", system_message="You are an art generator.")
     chat.with_model("gemini", "gemini-3.1-flash-image-preview").with_params(modalities=["image", "text"])
-    try:
-        _text, images = await chat.send_message_multimodal_response(UserMessage(text=prompt))
-    except Exception as e:
-        logger.error(f"Image generation failed for {card_id}: {e}")
-        raise HTTPException(502, "Image generation failed")
+    _text, images = await chat.send_message_multimodal_response(UserMessage(text=prompt))
     if not images:
         raise HTTPException(502, "No image returned")
     b64 = images[0]["data"]
-    await db.card_images.insert_one({"card_id": card_id, "image": b64, "created_at": datetime.now(timezone.utc).isoformat()})
-    return {"card_id": card_id, "image": b64, "cached": False}
+    await db.card_images.update_one(
+        {"card_id": card_id},
+        {"$set": {"card_id": card_id, "image": b64, "created_at": datetime.now(timezone.utc).isoformat()}},
+        upsert=True,
+    )
+    return b64
+
+
+_PREWARM_STATE = {"running": False}
+
+
+async def prewarm_card_portraits():
+    """Sequentially generate any missing card portraits (background task)."""
+    if _PREWARM_STATE["running"]:
+        return
+    _PREWARM_STATE["running"] = True
+    try:
+        cached_ids = {d["card_id"] async for d in db.card_images.find({}, {"card_id": 1})}
+        missing = [c["id"] for c in CARD_CATALOG if c["id"] not in cached_ids]
+        logger.info(f"Prewarming {len(missing)} card portraits…")
+        for cid in missing:
+            try:
+                await _generate_portrait(cid)
+                logger.info(f"Generated portrait for {cid}")
+            except Exception as e:
+                logger.warning(f"Portrait gen failed for {cid}: {e}")
+                await asyncio.sleep(2)
+            await asyncio.sleep(0.3)
+        logger.info("Portrait prewarm complete.")
+    finally:
+        _PREWARM_STATE["running"] = False
+
+
+@api_router.post("/cards/prewarm")
+async def trigger_prewarm():
+    """Kick off background portrait generation if not running."""
+    if _PREWARM_STATE["running"]:
+        return {"status": "already_running"}
+    asyncio.create_task(prewarm_card_portraits())
+    return {"status": "started"}
+
+
+@app.on_event("startup")
+async def _startup_prewarm():
+    asyncio.create_task(prewarm_card_portraits())
 
 
 @api_router.post("/player/{pid}/recycle/{card_id}")
